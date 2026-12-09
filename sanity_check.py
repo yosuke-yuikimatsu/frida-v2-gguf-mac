@@ -9,7 +9,7 @@ import json
 import math
 import time
 
-from frida_gguf import DEFAULT_REPO_ID, GgufJudge
+from frida_gguf import DEFAULT_REPO_ID, ChoiceQuestion, GgufJudge, NoulQuestion, Request
 
 STATE = "Клиент не может войти в личный кабинет. Код из СМС не приходит."
 ROUTE = {"login": "Вход и восстановление доступа", "billing": "Оплата и возвраты"}
@@ -20,12 +20,12 @@ def timed(label, call):
     started = time.perf_counter()
     answer = call()
     print(f"{label:<14}{(time.perf_counter() - started) * 1000:8.0f} ms  "
-          f"{json.dumps(answer, ensure_ascii=False)[:200]}")
+          f"{json.dumps(answer.model_dump(), ensure_ascii=False)[:200]}")
     return answer
 
 
 def is_distribution(answer, keys):
-    p = answer["probabilities"]
+    p = answer.probabilities
     return set(p) == set(keys) and math.isclose(sum(p.values()), 1, abs_tol=1e-6)
 
 
@@ -43,33 +43,33 @@ def main():
         timed("warm-up", lambda: judge.noul(STATE, "Это обращение клиента?"))
 
         route = timed("choice", lambda: judge.choice(STATE, "Куда направить обращение?", ROUTE))
-        assert is_distribution(route, ROUTE) and route["choice"] == "login", route
+        assert is_distribution(route, ROUTE) and route.choice == "login", route
 
         # Opposite answers on one state: a broken backend returns the same number for both.
         yes = timed("noul (yes)", lambda: judge.noul(STATE, "Клиент не может войти в личный кабинет?"))
         no = timed("noul (no)", lambda: judge.noul(STATE, "Клиент просит вернуть деньги за заказ?"))
-        assert yes["noul"] > 0.5 > no["noul"], (yes, no)
+        assert yes.noul > 0.5 > no.noul, (yes, no)
 
         urgency = timed("score", lambda: judge.score(STATE, "Насколько срочно помочь?",
                                                      ["Низкая", "Средняя", "Высокая"]))
-        assert is_distribution(urgency, "012") and 0 <= urgency["score"] <= 2, urgency
+        assert is_distribution(urgency, "012") and 0 <= urgency.score <= 2, urgency
 
         ranked = timed("ranking", lambda: judge.ranking(STATE, "Упорядочите документы по релевантности.", DOCS))
-        assert ranked["ranking"] == ["sms", "transfer"], ranked
-        assert ranked["scores"]["sms"] > ranked["scores"]["transfer"], ranked
+        assert ranked.ranking == ["sms", "transfer"], ranked
+        assert ranked.scores["sms"] > ranked.scores["transfer"], ranked
 
-        schema = {"type": "choice", "instructions": "Куда направить обращение?", "criteria": ROUTE}
+        schema = ChoiceQuestion(instructions="Куда направить обращение?", criteria=ROUTE)
         same = timed("predict", lambda: judge.predict(STATE, schema))
-        assert same["choice"] == route["choice"], same
+        assert same.choice == route.choice, same
 
-        both = timed("judge x2", lambda: judge({"state": STATE, "questions": {
-            "route": schema, "blocked": {"type": "noul", "instructions": "Клиент не может войти?"}}}))
-        assert set(both["answers"]) == {"route", "blocked"}, both
-        assert both["usage"]["output_tokens"] == 0, both["usage"]
+        both = timed("judge x2", lambda: judge(Request(state=STATE, questions={
+            "route": schema, "blocked": NoulQuestion(instructions="Клиент не может войти?")})))
+        assert set(both.answers) == {"route", "blocked"}, both
+        assert both.usage.output_tokens == 0, both.usage
 
         long_state = " ".join([STATE] * 60)     # about a thousand tokens of state
-        long = timed("long state", lambda: judge({"state": long_state, "questions": {"route": schema}}))
-        print("long state input tokens:", long["usage"]["input_tokens"])
+        long = timed("long state", lambda: judge(Request(state=long_state, questions={"route": schema})))
+        print("long state input tokens:", long.usage.input_tokens)
     print("OK")
 
 

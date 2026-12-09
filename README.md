@@ -37,25 +37,46 @@ python sanity_check.py
 
 ## Использование
 
+Вопросы и ответы — pydantic-модели. Тип вопроса задаёт модель схемы, а тип ответа из неё выводится.
+
+| Тип | Вопрос | Ответ | Метод |
+|---|---|---|---|
+| выбор одного варианта | `ChoiceQuestion` | `ChoiceAnswer` | `judge.choice` |
+| оценка по шкале | `ScoreQuestion` | `ScoreAnswer` | `judge.score` |
+| да/нет | `NoulQuestion` | `NoulAnswer` | `judge.noul` |
+| ранжирование | `RankingQuestion` | `RankingAnswer` | `judge.ranking` |
+
 ```python
-from frida_gguf import GgufJudge
+from frida_gguf import ChoiceQuestion, GgufJudge, NoulQuestion, Request
 
 with GgufJudge.from_pretrained() as judge:
     state = "Клиент не может войти в личный кабинет. Код из СМС не приходит."
 
-    # Общий метод: тип вопроса берётся из schema["type"].
-    judge.predict(state, {"type": "choice", "instructions": "Куда направить?",
-                          "criteria": {"login": "Вход и доступ", "billing": "Оплата"}})["choice"]
+    # Общий метод: схема определяет тип вопроса и тип ответа.
+    question = ChoiceQuestion(instructions="Куда направить?",
+                              criteria={"login": "Вход и доступ", "billing": "Оплата"})
+    answer = judge.predict(state, question)       # ChoiceAnswer
+    answer.choice, answer.probabilities, answer.confidence
 
-    # Методы по типам вызывают predict с нужной схемой.
-    judge.choice(state, "Куда направить?", {"login": "Вход и доступ", "billing": "Оплата"})
-    judge.score(state, "Насколько срочно?", ["Низкая", "Средняя", "Высокая"])["score"]
-    judge.noul(state, "Клиент не может войти?")["noul"]
-    judge.ranking(state, "Что релевантнее?", {"sms": "Не приходит код", "pay": "Отмена перевода"})["ranking"]
+    # Схему можно передать и словарём: модель выбирается по полю "type".
+    judge.predict(state, {"type": "noul", "instructions": "Клиент не может войти?"}).noul
 
-    # Несколько вопросов за один запрос, как в официальном API.
-    judge({"state": state, "questions": {"a": {...}, "b": {...}}})["answers"]
+    # Методы по типам собирают схему сами и вызывают predict.
+    judge.choice(state, "Куда направить?", {"login": "Вход и доступ", "billing": "Оплата"}).choice
+    judge.score(state, "Насколько срочно?", ["Низкая", "Средняя", "Высокая"]).score
+    judge.noul(state, "Клиент не может войти?").noul
+    judge.ranking(state, "Что релевантнее?", {"sms": "Не приходит код", "pay": "Отмена перевода"}).ranking
+
+    # Несколько вопросов за один запрос.
+    response = judge(Request(state=state, questions={
+        "route": question, "blocked": NoulQuestion(instructions="Клиент не может войти?")}))
+    response.answers["route"].choice, response.usage.input_tokens
 ```
+
+Полные примеры входа и выхода есть в докстрингах методов (`help(GgufJudge.choice)`), а пример данных
+каждой модели — в её JSON-схеме: `ChoiceAnswer.model_json_schema()["examples"]`. Числа в примерах
+условные. Ответ превращается в словарь через `answer.model_dump()`. Схема с ошибкой даёт
+`pydantic.ValidationError` ещё до обращения к серверу.
 
 `from_pretrained` принимает `ctx` (токенов на одну последовательность «состояние + вопрос + вариант»,
 по умолчанию 8192), `slots` (сколько вариантов считать параллельно, по умолчанию 2) и

@@ -12,7 +12,7 @@ jobs:
     runs-on: macos-15    # Apple Silicon
     steps:
       - uses: actions/checkout@v4
-      - run: python3 test_frida_gguf.py
+      - run: python3 -m venv .venv && .venv/bin/pip install -q -e . && .venv/bin/python test_frida_gguf.py
       - run: bash build_macos.sh
       - name: Package
         run: |
