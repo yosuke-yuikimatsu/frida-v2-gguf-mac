@@ -1,0 +1,35 @@
+# Builds the patched llama-server for Macs that have no compiler and publishes it as a release asset.
+name: build llama-server
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-15    # Apple Silicon
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 test_frida_gguf.py
+      - run: bash build_macos.sh
+      - name: Package
+        run: |
+          otool -L llama.cpp/build/bin/llama-server
+          # A library outside the system would be missing on the Mac that downloads this.
+          if otool -L llama.cpp/build/bin/llama-server | tail -n +2 | grep -v -E '^[[:space:]]+(/usr/lib/|/System/Library/)'; then
+            echo "llama-server links non-system libraries" >&2
+            exit 1
+          fi
+          tar -czf llama-server-macos-arm64.tar.gz -C llama.cpp/build/bin llama-server
+          shasum -a 256 llama-server-macos-arm64.tar.gz
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # One release per pinned llama.cpp commit; a rebuild replaces its asset.
+          tag="llama-server-$(grep -m1 '^LLAMA_COMMIT=' build_macos.sh | cut -d= -f2 | cut -c1-8)"
+          gh release create "$tag" llama-server-macos-arm64.tar.gz --target "$GITHUB_SHA" \
+            --title "$tag" --notes "Patched llama-server for FRIDA-Decisions V2 GGUF, macOS arm64 (Metal), built by build_macos.sh at $GITHUB_SHA." \
+            || gh release upload "$tag" llama-server-macos-arm64.tar.gz --clobber

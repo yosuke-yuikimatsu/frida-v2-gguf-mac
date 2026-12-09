@@ -29,7 +29,10 @@ git -C llama.cpp checkout -q --detach --force FETCH_HEAD
 git -C llama.cpp apply ../frida-v2-llamacpp.patch
 
 # Metal and -mcpu=native are the defaults on Apple Silicon; the chat UI is not needed.
-cmake -S llama.cpp -B llama.cpp/build -DCMAKE_BUILD_TYPE=Release -DGGML_METAL=ON -DLLAMA_USE_PREBUILT_UI=OFF
+# Static and without OpenSSL (the server only serves 127.0.0.1 over HTTP): one file
+# that depends on the system alone, so a binary built on one Mac runs on another.
+cmake -S llama.cpp -B llama.cpp/build -DCMAKE_BUILD_TYPE=Release -DGGML_METAL=ON -DLLAMA_USE_PREBUILT_UI=OFF \
+    -DBUILD_SHARED_LIBS=OFF -DLLAMA_OPENSSL=OFF
 cmake --build llama.cpp/build --config Release -j --target llama-server
 llama.cpp/build/bin/llama-server --version
 echo "Built: $PWD/llama.cpp/build/bin/llama-server"

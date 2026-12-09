@@ -16,6 +16,25 @@ bash build_macos.sh            # llama.cpp на закреплённом ком�
 python sanity_check.py         # первый запуск качает 16,8 ГБ; четыре типа вопросов и тайминги
 ```
 
+## Без компилятора, git и sudo
+
+Если Command Line Tools поставить нельзя, возьмите готовый `llama-server`: его собирает
+GitHub Actions тем же `build_macos.sh` и кладёт в релиз. Нужен только uv.
+
+```bash
+curl -fL https://github.com/yosuke-yuikimatsu/frida-v2-gguf-mac/archive/refs/heads/main.tar.gz | tar -xz
+cd frida-v2-gguf-mac-main
+mkdir -p llama.cpp/build/bin
+curl -fL https://github.com/yosuke-yuikimatsu/frida-v2-gguf-mac/releases/download/llama-server-0c8a9726/llama-server-macos-arm64.tar.gz | tar -xz -C llama.cpp/build/bin
+uv venv && source .venv/bin/activate
+uv pip install -e .
+python test_frida_gguf.py
+python sanity_check.py
+```
+
+Бинарник не подписан сертификатом разработчика. Если политика ноутбука запрещает такие программы,
+сервер не запустится, и причина будет в логе, путь к которому печатает ошибка.
+
 ## Использование
 
 ```python
