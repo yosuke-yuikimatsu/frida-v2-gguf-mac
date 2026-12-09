@@ -6,11 +6,11 @@
 
 ## Запуск на Mac
 
-Нужны Xcode Command Line Tools, `cmake` и около 20 ГБ на диске.
+Нужны Xcode Command Line Tools, `cmake`, [uv](https://docs.astral.sh/uv/) и около 20 ГБ на диске.
 
 ```bash
-python3 -m venv .venv && source .venv/bin/activate
-pip install -e .
+uv venv && source .venv/bin/activate
+uv pip install -e .
 python test_frida_gguf.py      # проверка класса без модели, секунды
 bash build_macos.sh            # llama.cpp на закреплённом коммите + патч, сборка под Metal
 python sanity_check.py         # первый запуск качает 16,8 ГБ; четыре типа вопросов и тайминги
