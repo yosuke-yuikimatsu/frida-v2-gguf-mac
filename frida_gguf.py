@@ -433,7 +433,8 @@ class GgufJudge:
                         revision: str | None = DEFAULT_REVISION,
                         server_bin: str | os.PathLike[str] | None = None,
                         ctx: int = 8192, slots: int = 2, server_args: Sequence[str] = (),
-                        startup_timeout: float = 900, timeout: float = 600) -> GgufJudge:
+                        startup_timeout: float = 900, timeout: float = 600,
+                        port: int | None = None) -> GgufJudge:
         """Download the GGUF if needed, start llama-server with every layer on Metal, wait for it.
 
         Args:
@@ -448,6 +449,7 @@ class GgufJudge:
             server_args: Extra `llama-server` flags, e.g. `["--mmproj", "proj.gguf"]` for images.
             startup_timeout: Seconds to wait for the server to load the weights.
             timeout: Seconds to wait for the answer to one request.
+            port: Port on 127.0.0.1 for the server. Default: a random free one.
 
         Returns:
             A judge that owns the server; `close` (or leaving the `with` block) stops it.
@@ -469,11 +471,12 @@ class GgufJudge:
         model = _resolve_gguf(path_or_repo, revision)
         if not model.is_file():
             raise FileNotFoundError(f"No GGUF at {model}")
-        # shortcut: the port is free now and may be taken before the server binds it;
-        # the start then fails with the reason in the log, call from_pretrained again.
-        with socket.socket() as probe:
-            probe.bind(("127.0.0.1", 0))
-            port = probe.getsockname()[1]
+        if port is None:
+            # shortcut: the port is free now and may be taken before the server binds it;
+            # the start then fails with the reason in the log, call from_pretrained again.
+            with socket.socket() as probe:
+                probe.bind(("127.0.0.1", 0))
+                port = probe.getsockname()[1]
         # A file, not a pipe: nobody reads a pipe here, and a full one would stall the server.
         log = tempfile.NamedTemporaryFile(prefix="frida-llama-server-", suffix=".log", delete=False)
         process = subprocess.Popen(

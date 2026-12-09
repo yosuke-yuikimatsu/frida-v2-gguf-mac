@@ -6,6 +6,7 @@ each question back inside its answer.
 """
 import json
 import math
+import socket
 import subprocess
 import sys
 import tempfile
@@ -141,6 +142,13 @@ def main():
             except RequestError as error:
                 assert "exceeds the context size" in str(error), error
         assert process.poll() is not None, "close() left the server running"
+
+        with socket.socket() as probe:
+            probe.bind(("127.0.0.1", 0))
+            port = probe.getsockname()[1]
+        with GgufJudge.from_pretrained(tmp, server_bin=__file__, port=port) as fixed:     # a given port
+            assert fixed.url == f"http://127.0.0.1:{port}", fixed.url
+            assert fixed.noul("s", "i").noul == 0.5
 
         broken = Path(tmp) / "broken.gguf"
         broken.write_bytes(b"")
