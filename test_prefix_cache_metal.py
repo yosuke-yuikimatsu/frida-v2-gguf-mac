@@ -9,7 +9,7 @@ import time
 from pathlib import Path
 from urllib.request import Request, urlopen
 
-from frida_gguf import DEFAULT_SERVER, GgufJudge
+from frida_gguf import DEFAULT_REPO_ID, DEFAULT_SERVER, GgufJudge
 
 ROOT = Path(__file__).resolve().parent
 QUESTION = "Which document answers the customer request at the end?"
@@ -102,16 +102,16 @@ def check(model, slots, lcp, atol):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--model", required=True, type=Path, help="Local FRIDA V2 GGUF")
+    parser.add_argument("--model", default=DEFAULT_REPO_ID, help=".gguf file, folder or Hugging Face repo")
     parser.add_argument("--slots", nargs="+", type=int, choices=[1, 2], default=[1, 2])
     parser.add_argument("--lcp", nargs="+", type=int, choices=[8191, 8192], default=[8192, 8191])
     parser.add_argument("--atol", type=float, default=0.02, help="Absolute tolerance for ranking logits")
     args = parser.parse_args()
-    if not args.model.is_file() or not math.isfinite(args.atol) or args.atol < 0:
-        parser.error("Supply an existing local GGUF and a finite nonnegative tolerance")
+    if not math.isfinite(args.atol) or args.atol < 0:
+        parser.error("--atol must be finite and nonnegative")
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
-    print(f"commit={revision} host={platform.platform()} binary={DEFAULT_SERVER} model={args.model.resolve()}")
-    rows = [check(args.model.resolve(), slots, lcp, args.atol) for slots in args.slots for lcp in args.lcp]
+    print(f"commit={revision} host={platform.platform()} binary={DEFAULT_SERVER} model={args.model}")
+    rows = [check(args.model, slots, lcp, args.atol) for slots in args.slots for lcp in args.lcp]
     print("slots LCP   A(s)  warm_B(s) cold_B(s) disabled_B(s) restored checkpoint(MiB) max_abs_delta")
     for row in rows:
         print("{:5} {:4} {:6.2f} {:9.2f} {:9.2f} {:13.2f} {:8} {:15} {:.6g}".format(*row))
