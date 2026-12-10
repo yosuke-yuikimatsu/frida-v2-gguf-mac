@@ -27,6 +27,7 @@ git -C llama.cpp fetch --depth 1 https://github.com/ggml-org/llama.cpp.git "$LLA
 # --force drops an earlier application of the patch, so the script can be run again.
 git -C llama.cpp checkout -q --detach --force FETCH_HEAD
 git -C llama.cpp apply ../frida-v2-llamacpp.patch
+git -C llama.cpp apply ../patches/frida-prefix-cache.patch
 
 # Metal and -mcpu=native are the defaults on Apple Silicon; the chat UI is not needed.
 # Static and without OpenSSL (the server only serves 127.0.0.1 over HTTP): one file

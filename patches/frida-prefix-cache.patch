@@ -1,0 +1,43 @@
+diff --git a/tools/server/server-context.cpp b/tools/server/server-context.cpp
+index 85eb49e..4a43099 100644
+--- a/tools/server/server-context.cpp
++++ b/tools/server/server-context.cpp
+@@ -4363,6 +4363,12 @@ private:
+                         alora_disabled_id = enabled_loras[0];
+                     }
+ 
++                    // FRIDA's recurrent layers need a saved state to reuse a prefix inside the input.
++                    constexpr int32_t frida_checkpoint_step = 1024;
++                    const bool checkpoint_frida = decision.type == COMMON_DECISION_TYPE_FRIDA_V2 &&
++                            slot.task->type == SERVER_TASK_TYPE_DECISION && !slot.task->is_child() &&
++                            slot.task->params.cache_prompt && params_base.n_ctx_checkpoints > 0 && !input_tokens.has_mtmd;
++
+                     bool do_checkpoint = params_base.n_ctx_checkpoints > 0;
+ 
+                     // make checkpoints only for completion tasks
+@@ -4472,6 +4478,10 @@ private:
+                         slot.set_batch_decision(batch, slot.prompt.n_tokens());
+                         slot.prompt.tokens.push_back(cur_tok);
+ 
++                        if (checkpoint_frida && slot.prompt.n_tokens() % frida_checkpoint_step == 0) {
++                            break;
++                        }
++
+                         // break at the last user message, or at user messages at least min step past the last checkpoint
+                         if (do_checkpoint && spans.is_user_start(slot.prompt.n_tokens())) {
+                             const auto pos = slot.prompt.n_tokens();
+@@ -4557,6 +4567,14 @@ private:
+                             slot.prompt.checkpoints.empty() ||
+                             is_last_user_message || near_prompt_end ||
+                             n_tokens_start > slot.prompt.checkpoints.back()->n_tokens + params_base.checkpoint_min_step);
++                    // The preceding batch has already decoded these tokens. The current batch has not.
++                    if (checkpoint_frida && n_tokens_cur > 0 && n_tokens_start > 0 &&
++                            n_tokens_start % frida_checkpoint_step == 0 && pos_min >= 0) {
++                        const auto & checkpoints = slot.prompt.checkpoints;
++                        do_checkpoint = std::none_of(checkpoints.begin(), checkpoints.end(), [&](const auto & ckpt) {
++                            return ckpt->n_tokens == n_tokens_start;
++                        });
++                    }
+                     SLT_DBG(slot, "main/do_checkpoint = %s, pos_min = %d, pos_max = %d\n", do_checkpoint ? "yes" : "no", pos_min, pos_max);
+ 
+                     // note: we create the checkpoint before calling llama_decode(), so the current batch is not
