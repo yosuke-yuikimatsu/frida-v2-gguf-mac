@@ -1,17 +1,20 @@
-"""Verify FRIDA prefix reuse on Metal. See docs/prefix-cache-metal.md."""
+"""Verify FRIDA prefix reuse on Metal. Protocol: PROTOCOL.md next to this file."""
 import argparse
 import json
 import math
 import platform
 import re
 import subprocess
+import sys
 import time
 from pathlib import Path
 from urllib.request import Request, urlopen
 
-from frida_gguf import DEFAULT_REPO_ID, DEFAULT_SERVER, GgufJudge
+ROOT = Path(__file__).resolve().parents[2]
+sys.path[:0] = [str(ROOT / "server"), str(ROOT / "client")]
+from frida_gguf import GgufJudge  # noqa: E402
+from serve import DEFAULT_REPO_ID, DEFAULT_SERVER, start  # noqa: E402
 
-ROOT = Path(__file__).resolve().parent
 QUESTION = "Which document answers the customer request at the end?"
 DOCS = {"login": "Recover access to a locked account.", "shipping": "Track a parcel."}
 TAIL_A = " Shipping: where is my parcel?"
@@ -51,9 +54,9 @@ def run_server(model, slots, lcp, mode):
     flags = ["--verbosity", "4", "--log-colors", "off", "--ctx-checkpoints", str(checkpoints)]
     prefix = " x" * (lcp - 1)  # <|im_start|> supplies the first token
     states = [prefix + TAIL_A, prefix + TAIL_B]
-    with GgufJudge.from_pretrained(model, server_bin=DEFAULT_SERVER, ctx=16384, slots=slots,
-                                   server_args=flags) as judge:
-        log = Path(judge.log_path)
+    with start(model, server_bin=DEFAULT_SERVER, ctx=16384, slots=slots, server_args=flags) as server:
+        judge = GgufJudge(server.url)
+        log = Path(server.log_path)
         print(f"slots={slots} LCP={lcp} {mode} log={log}", flush=True)
         verify_lcp(judge, states, lcp)
         results = []

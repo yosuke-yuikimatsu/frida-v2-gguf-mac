@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Build the patched llama-server for FRIDA-Decisions V2 GGUF on Apple Silicon (Metal).
-# Leaves the binary at llama.cpp/build/bin/llama-server, where frida_gguf.py looks for it.
+# Leaves the binary at llama.cpp/build/bin/llama-server, where server/serve.py looks for it.
 set -euo pipefail
-cd "$(dirname "$0")"
+cd "$(dirname "$0")/.."
 
 LLAMA_COMMIT=0c8a9726cb38c1136401241f965f21be0368a6fb
-# amekhrishvili/FRIDA-Decisions-V2-28B-A2.5B-GGUF, the same revision frida_gguf.py downloads.
+# amekhrishvili/FRIDA-Decisions-V2-28B-A2.5B-GGUF, the same revision server/serve.py downloads.
 PORT_REVISION=a1398353b2fdb74d1bcaf866c041fb5df944b0d3
 PATCH_SHA256=4fdf05d532cc3741f9086e7f153f8a61338228d5c60efe21a751a72a5ae7d153
 PATCH_URL="https://huggingface.co/amekhrishvili/FRIDA-Decisions-V2-28B-A2.5B-GGUF/resolve/$PORT_REVISION/frida-v2-llamacpp.patch"
@@ -27,7 +27,10 @@ git -C llama.cpp fetch --depth 1 https://github.com/ggml-org/llama.cpp.git "$LLA
 # --force drops an earlier application of the patch, so the script can be run again.
 git -C llama.cpp checkout -q --detach --force FETCH_HEAD
 git -C llama.cpp apply ../frida-v2-llamacpp.patch
-git -C llama.cpp apply ../patches/frida-prefix-cache.patch
+# The stack is server/patches.lst, in order; see server/state.md for the one to prefer.
+grep -v -E '^[[:space:]]*(#|$)' server/patches.lst | while read -r patch; do
+    git -C llama.cpp apply "../patches/$patch"
+done
 
 # Metal and -mcpu=native are the defaults on Apple Silicon; the chat UI is not needed.
 # Static and without OpenSSL (the server only serves 127.0.0.1 over HTTP): one file

@@ -1,3 +1,7 @@
+<!-- Status: rejected (quality of rankings dropped with description-first order). Benchmark: ../../benchmarks/candidate-first/PROTOCOL.md -->
+
+> Paths in this plan predate the restructure: `build_macos.sh` is `server/build_macos.sh`, `serve.py` is `server/serve.py`, `frida_gguf.py` and `test_frida_gguf.py` are in `client/`, `test_prefix_cache_metal.py` is `benchmarks/prefix-cache/run.py`. `GgufJudge.from_pretrained` no longer exists.
+
 # FRIDA V2 candidate-first ranking
 
 **Цель.** Для девяти повторяющихся сценариев примерно по 5000 токенов переиспользовать KV и рекуррентное состояние между запросами, когда входной `state` примерно в 500 токенов меняется.

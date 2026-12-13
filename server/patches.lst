@@ -1,0 +1,2 @@
+﻿# Applied in order by build_macos.sh; paths are relative to patches/
+frida-prefix-cache.patch

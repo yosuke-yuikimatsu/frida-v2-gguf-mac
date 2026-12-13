@@ -1,0 +1,22 @@
+{
+  "answers": {
+    "blocked": {
+      "noul": 0.9526,
+      "type": "noul"
+    },
+    "route": {
+      "choice": "login",
+      "confidence": 0.87,
+      "probabilities": {
+        "billing": 0.018,
+        "login": 0.982
+      },
+      "type": "choice"
+    }
+  },
+  "model": "frida-v2-28b-Q4_K_M.gguf",
+  "usage": {
+    "input_tokens": 148,
+    "output_tokens": 0
+  }
+}

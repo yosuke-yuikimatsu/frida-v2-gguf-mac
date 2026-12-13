@@ -14,26 +14,26 @@ system_profiler SPHardwareDataType | grep -E 'Chip:|Memory:'
 uv venv
 source .venv/bin/activate
 uv pip install -e .
-python test_frida_gguf.py
-bash build_macos.sh
+python client/test_frida_gguf.py
+bash server/build_macos.sh
 shasum -a 256 llama.cpp/build/bin/llama-server
 ```
 
 Сборка проверяет SHA-256 исходного патча Frida и применяет поверх него `patches/frida-prefix-cache.patch`. Тест запускает бинарник по пути `llama.cpp/build/bin/llama-server` в этом checkout. Пересоберите его после переключения коммита. Если используете готовый бинарник из релиза, для этого теста всё равно выполните шаг сборки выше.
 
-Тест и `serve.py` загружают одну и ту же закреплённую модель через `GgufJudge.from_pretrained`. При первом запуске веса скачиваются в кэш Hugging Face, при последующих используются из кэша. Если GGUF уже лежит в другом каталоге, можно передать `--model /путь/к/модели.gguf`.
+Тест и `serve.py` загружают одну и ту же закреплённую модель через `server/serve.py` (`start`). При первом запуске веса скачиваются в кэш Hugging Face, при последующих используются из кэша. Если GGUF уже лежит в другом каталоге, можно передать `--model /путь/к/модели.gguf`.
 
 ## 2. Запустите проверку
 
 ```bash
 set -o pipefail
-python test_prefix_cache_metal.py | tee prefix-cache-results.txt
+python benchmarks/prefix-cache/run.py | tee prefix-cache-results.txt
 ```
 
 По умолчанию тест перебирает один и два слота и длины общего префикса 8192 и 8191. Для каждой комбинации он последовательно запускает три процесса с контекстом 16384 на слот. Одновременно в памяти находится одна модель. Для быстрой проверки одной комбинации:
 
 ```bash
-python test_prefix_cache_metal.py --slots 2 --lcp 8192
+python benchmarks/prefix-cache/run.py --slots 2 --lcp 8192
 ```
 
 В запросах A и B одинаковы вопрос и оба кандидата. Вход A заканчивается вопросом о доставке, B — о доступе к аккаунту. Перед замером скрипт вызывает `/tokenize` для полных текстов первого кандидата с шаблоном закреплённой Frida. Это учитывает начальный `<|im_start|>`. При неожиданной длине общего префикса скрипт остановится. Запросы к токенизатору и загрузка весов исключены из таймингов.

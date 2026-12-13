@@ -4,10 +4,10 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "frida-gguf"
-version = "0.2.0"
-description = "FRIDA-Decisions V2 28B (GGUF) on Apple Silicon through the patched llama-server"
+version = "0.3.0"
+description = "Client for the FRIDA-Decisions V2 server (POST /v1/systemone)"
 requires-python = ">=3.10"
-dependencies = ["huggingface_hub", "pydantic>=2"]
+dependencies = ["pydantic>=2"]
 
 [tool.setuptools]
 py-modules = ["frida_gguf"]
